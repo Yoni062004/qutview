@@ -6,7 +6,7 @@ One command keeps everything current:
 
 Order: schema -> ingests (Comtrade annual, World Bank prices, FAO dairy,
 FRED barley and lentils, Comtrade mirror monthly, Comtrade mirror annual,
-FAOSTAT production) -> risk indicators (annual, monthly, dependency) ->
+FAOSTAT production, Ask-QUTVIEW report index) -> risk indicators (annual, monthly, dependency) ->
 forecasts -> Power BI CSV export.
 
 Fail loudly: an ingest step that cannot refresh its source keeps the
@@ -43,6 +43,7 @@ STEPS = [
     ("src/ingest/comtrade_mirror_monthly.py", True),
     ("src/ingest/comtrade_mirror_annual.py", True),
     ("src/ingest/faostat_production.py", True),
+    ("src/rag/ingest_docs.py", True),
     ("src/features/risk_indicators.py", False),
     ("src/features/risk_indicators_monthly.py", False),
     ("src/features/dependency_ratios.py", False),
