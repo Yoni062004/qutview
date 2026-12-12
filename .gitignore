@@ -13,3 +13,6 @@ data/powerbi/
 .coverage
 .pytest_cache/
 htmlcov/
+
+# RAG corpus PDF cache (only chunk text + metadata enter the DB)
+data/rag_cache/

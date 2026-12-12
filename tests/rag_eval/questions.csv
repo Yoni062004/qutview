@@ -1,0 +1,31 @@
+question_id,question,expected_source_ids
+q01,How much wheat is the UAE expected to consume in the 2026/27 marketing year?,usda-gain-TC2026-0005
+q02,Does the UAE produce any of its own grain or is it fully import dependent?,usda-gain-TC2026-0005
+q03,What is driving demand for imported corn and barley feed in the UAE?,usda-gain-TC2026-0005
+q04,How large is the UAE market for consumer-oriented food imports?,usda-gain-TC2025-0005
+q05,Why is the UAE described as a re-export hub for food products?,usda-gain-TC2025-0005
+q06,What is the outlook for Brazilian chicken meat exports?,usda-gain-BR2025-0038
+q07,Is Brazil free of highly pathogenic avian influenza in its commercial poultry flocks?,usda-gain-BR2025-0038
+q08,Will Brazilian mills favour ethanol or sugar in the 2026/27 cane harvest?,usda-gain-BR2026-0020
+q09,How does the EU-Mercosur agreement affect Brazilian raw sugar exports?,usda-gain-BR2026-0020
+q10,What share of global beef exports comes from Brazil?,usda-gain-BR2025-0024
+q11,What are India's rice export restrictions and rice stock levels?,usda-gain-IN2026-0019
+q12,What is the forecast for India's wheat production and procurement?,usda-gain-IN2026-0019
+q13,Is India's sugar production expected to recover in 2026/27?,usda-gain-IN2026-0024
+q14,What is the outlook for Australian lamb and mutton exports?,usda-gain-AS2025-0018
+q15,Is Australian beef production expected to fall after the herd rebuild?,usda-gain-AS2025-0018
+q16,How large is Australia's barley crop and which countries buy its barley exports?,usda-gain-AS2025-0009
+q17,What is Indonesia's palm oil production forecast?,usda-gain-ID2026-0013
+q18,What changed in Indonesia's crude palm oil export levy?,usda-gain-ID2026-0013
+q19,How much fluid milk will New Zealand produce and which dairy products does it mainly export?,usda-gain-NZ2024-0010
+q20,How much soybean meal does Argentina export and how big is its crush?,usda-gain-AR2025-0006
+q21,What is Ukraine's sunflower oil export outlook?,usda-gain-UP2025-0008
+q22,What is the outlook for Ukraine's wheat and corn harvests?,usda-gain-UP2026-0012
+q23,What is Pakistan's rice export forecast?,usda-gain-PK2026-0003
+q24,What does the World Bank expect for agricultural commodity prices in 2026 and 2027?,wb-cmo-2026-10|wb-cmo-2026-04
+q25,What does the World Bank expect for fertilizer prices?,wb-cmo-2026-10|wb-cmo-2026-04
+q26,What is the World Bank's outlook for rice prices?,wb-cmo-2026-10|wb-cmo-2026-04
+q27,What does the World Bank forecast for vegetable oil prices such as palm oil?,wb-cmo-2026-10|wb-cmo-2026-04
+x01,Who won the 2022 FIFA World Cup?,
+x02,What is the best programming language for building websites?,
+x03,How do I bake sourdough bread at home?,
