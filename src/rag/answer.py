@@ -50,8 +50,9 @@ passage's citation before the full stop, e.g. "Wheat use is forecast at \
 - Numbers: write a number ONLY if it appears in the COMPUTED FIGURES or \
 appears verbatim in a passage cited in the SAME sentence. Copy passage numbers \
 exactly as printed — do not round, convert units, add, subtract, average, or \
-compute percentages. Years and marketing years (e.g. 2026/27) are numbers too: \
-cite them.
+compute percentages. Years, periods and marketing years are numbers too: cite \
+them and write them exactly as the cited passage prints them (if it says \
+"July 2026-June 2027", do not rewrite it as "2026/27").
 - You may use COMPUTED FIGURES without a citation; call them "QUTVIEW's \
 computed figures".
 - State what period a figure refers to and that report figures are \
@@ -225,13 +226,18 @@ def ask(conn, question: str, force_offline: bool = False) -> tuple[str, str, str
         return fallback("no API key")
     try:
         text = call_llm(question, facts, passages)
-        if text.strip() == NOT_COVERED:
-            return (text, "abstain",
-                    f"llm · {get_brief_model()} judged the retrieved passages do not "
-                    f"answer the question · retrieval: {rlabel}", passages)
+    except Exception as exc:  # noqa: BLE001 — API / network / refusal
+        status = getattr(exc, "status_code", None)
+        return fallback(f"API error ({type(exc).__name__}"
+                        + (f", HTTP {status}" if status else "") + ")")
+    if text.strip() == NOT_COVERED:
+        return (text, "abstain",
+                f"llm · {get_brief_model()} judged the retrieved passages do not "
+                f"answer the question · retrieval: {rlabel}", passages)
+    try:
         traced = verify_answer(text, facts, passages)
-    except Exception as exc:  # noqa: BLE001 — never show an unverified answer
-        return fallback(f"LLM answer rejected: {exc}")
+    except ValueError as exc:  # never show an unverified answer
+        return fallback(f"answer failed verification: {exc}")
     cited = {c for s in _sentences(text) for c in _citations(s)}
     for i, p in enumerate(passages, start=1):
         p["cited"] = i in cited
@@ -253,7 +259,7 @@ def main() -> None:
         text, mode, detail, passages = ask(conn, " ".join(args),
                                            force_offline="--offline" in sys.argv)
     print(text)
-    print(f"\n[{mode} · {detail}]")
+    print(f"\n[{detail}]")
     for p in passages:
         if p["cited"]:
             print(f"  [{p['label']}] {p['title']} — {p['publisher']}, "

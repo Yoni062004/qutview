@@ -18,6 +18,8 @@ from brief.corridor_brief import assemble_facts, generate_brief  # noqa: E402
 from brief.brief_pdf import build_brief_pdf  # noqa: E402
 from features.alerts import compute_alerts  # noqa: E402
 from features.alert_email import compose_digest, send_digest  # noqa: E402
+from rag.answer import MAX_QUESTION_CHARS, ask  # noqa: E402
+from rag.ingest_docs import corpus_stamp  # noqa: E402
 
 st.set_page_config(page_title="QUTVIEW — Food Corridor Risk", layout="wide")
 
@@ -117,7 +119,12 @@ uae_max_year = load(
     "SELECT max(year) AS y FROM risk_scores WHERE source = 'uae_reported'"
 )["y"].iloc[0]
 
-data_stamp = str(load("SELECT coalesce(max(loaded_at), '') AS s FROM data_source")["s"].iloc[0])
+# The report index (doc_corpus) is excluded: re-ingesting the Ask-QUTVIEW
+# reports changes no corridor number, so it must not reset analyst approvals
+# (brief_decisions is keyed by this stamp). Ask answers key on the corpus
+# stamp separately.
+data_stamp = str(load("SELECT coalesce(max(loaded_at), '') AS s FROM data_source "
+                      "WHERE source_name != 'doc_corpus'")["s"].iloc[0])
 
 
 # ---------------- active alerts ----------------
@@ -744,6 +751,77 @@ dl1.download_button("⬇ Download corridor brief (PDF)", pdf_bytes,
 dl2.download_button("⬇ Download corridor report (.md)", report_md,
                     file_name=f"qutview_{cid}_report.md", mime="text/markdown",
                     key=f"dl_{cid}", width="stretch")
+
+# ---------------- Ask QUTVIEW (retrieval over public reports) ----------------
+st.divider()
+st.subheader("Ask QUTVIEW — answers from cited reports")
+st.caption("Free-text questions answered from public USDA FAS GAIN attaché reports "
+           "and World Bank Commodity Markets Outlooks. Every number must appear in a "
+           "passage cited in the same sentence, or in QUTVIEW's computed figures — "
+           "otherwise no answer is generated and the passages are shown instead. "
+           "Reports are annual and lag events: check each source's date.")
+
+
+def md_text(text: str) -> str:
+    """Report text rendered as markdown: escape $ (LaTeX) and the emphasis /
+    heading characters PDF text is full of."""
+    return md_safe(text).replace("*", "\\*").replace("_", "\\_").replace("#", "\\#")
+
+
+@st.cache_data(ttl=300)
+def load_corpus_stamp() -> str:
+    with sqlite3.connect(DB_PATH) as conn:
+        return corpus_stamp(conn)
+
+
+@st.cache_data(ttl=3600, show_spinner="Searching the reports…")
+def cached_ask(question: str, stamp: str, corpus: str):
+    """Keyed by (question, data stamp, corpus stamp): the same question on the
+    same data and reports never repeats an LLM call; a refresh of either
+    re-asks."""
+    with sqlite3.connect(DB_PATH) as conn:
+        return ask(conn, question)
+
+
+corpus = load_corpus_stamp()
+if not corpus:
+    st.info("The report index is not built yet — run `python src/rag/ingest_docs.py`.")
+else:
+    with st.form("ask_form", clear_on_submit=False):
+        ask_q = st.text_input(
+            "Question", max_chars=MAX_QUESTION_CHARS,
+            placeholder="e.g. What is Indonesia's palm oil production forecast?")
+        asked = st.form_submit_button("Ask")
+    if asked:
+        st.session_state["ask_q"] = " ".join(ask_q.split())
+    question = st.session_state.get("ask_q", "")
+    if question:
+        try:
+            a_text, a_mode, a_detail, a_passages = cached_ask(question, data_stamp, corpus)
+        except ValueError as exc:
+            st.error(f"Question not accepted: {exc}.")
+        else:
+            if a_mode == "llm":
+                st.markdown(md_safe(a_text))
+                st.caption(f"🤖 {a_detail} · draft for human review")
+            elif a_mode == "sources":
+                st.info("No generated answer — showing the most relevant report "
+                        "passages instead.")
+                st.caption(f"📋 {a_detail}")
+            else:
+                st.warning(a_text)
+                st.caption(f"∅ {a_detail}")
+            shown = [p for p in a_passages if p["cited"]]
+            if shown:
+                st.markdown("**Sources**" if a_mode == "llm" else "**Passages**")
+            for p in shown:
+                st.markdown(
+                    f"**[{p['label']}] {md_text(p['title'])}** — {md_text(p['publisher'])}, "
+                    f"{p['published_date']} · licence: {md_text(p['license'])} · "
+                    f"[open report]({p['url']})")
+                with st.expander(f"Passage {p['label']} (chunk {p['ordinal']})",
+                                 expanded=a_mode == "sources"):
+                    st.markdown(md_text(p["text"]))
 
 # ---------------- monthly corridor monitor (mirror data) ----------------
 st.divider()
