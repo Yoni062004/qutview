@@ -227,7 +227,8 @@ def pages_to_paragraphs(pages: list[str]) -> list[str]:
                     buf = []
                 continue
             buf.append(ln)
-            if len(ln.strip()) < short:
+            # short line = paragraph end, unless it ends mid-word ("hyphen-")
+            if len(ln.strip()) < short and not ln.rstrip().endswith("-"):
                 paragraphs.append(_join_lines(buf))
                 buf = []
         if buf:
@@ -419,7 +420,7 @@ def main() -> None:
     offline = "--offline" in sys.argv
     size_before = DB_PATH.stat().st_size if DB_PATH.exists() else 0
     try:
-        rows = read_manifest()
+        rows = read_manifest(MANIFEST)
         print(f"Manifest: {len(rows)} documents")
         docs = prepare(rows, offline=offline)
         conn = get_connection()
