@@ -77,6 +77,70 @@ re-exports the Power BI CSVs; then open [docs/QUTVIEW.pbix](docs/QUTVIEW.pbix)
 and hit **Home → Refresh** — the report reads the CSVs live, so that one click
 is the only manual step (Power BI Desktop has no unattended refresh).
 
+## Ask QUTVIEW — answers from cited reports
+
+A dashboard section (after the corridor brief) that answers free-text
+questions — *"What changed in Indonesia's palm oil export levy?"* — from a
+small library of public reports, citing the passage behind every claim.
+
+```powershell
+python src/rag/ingest_docs.py                     # build the report index (cache-first)
+python src/rag/answer.py "What is Pakistan's rice export forecast?"   # add --offline for passages only
+python scripts/eval_retrieval.py                  # retrieval eval (no API calls)
+```
+
+**Corpus** ([data/rag_sources.csv](data/rag_sources.csv)): 15 USDA FAS GAIN
+attaché reports (U.S. Government works, public domain) and the two latest World
+Bank Commodity Markets Outlooks (April and October 2026, CC BY 3.0 IGO). Each
+URL was verified against the PDF's own text (GAIN report number, World Bank
+licence line) and the ingest re-checks this on every run. The database is
+public, so a manifest row with a blank or non-republishable licence is refused,
+and only chunk text + metadata are stored — PDFs stay in the gitignored
+`data/rag_cache/`.
+
+**How it works.** `ingest_docs.py` cuts each report into paragraph-aligned
+~800–1,200-character chunks (one-sentence overlap), drops flattened tables,
+tags chunks with the commodities they name, and builds an SQLite FTS5 keyword
+index. `retrieve.py` ranks chunks with BM25 (filtered to the commodity a
+question names) and abstains when the best passages share too little of the
+question's key words. `answer.py` gives Claude QUTVIEW's computed figures for
+the named commodity plus numbered passages `[S1]..[Sn]`, then **verifies** the
+answer: every number in a sentence must appear verbatim in a passage cited in
+*that* sentence, or trace to the computed figures under the corridor brief's
+existing tolerances; every `[S#]` must exist. A failed check, missing key or
+API error shows the passages instead, with the reason on the caption (e.g.
+`sources only — no API key`). Retrieved text never enters the corridor brief's
+fact dict, so the brief's grounding check is unchanged; RAG is not wired into
+the brief.
+
+**Retrieval evaluation** (`scripts/eval_retrieval.py`, 27 answerable + 3
+off-topic questions in [tests/rag_eval/questions.csv](tests/rag_eval/questions.csv),
+committed before any retrieval code existed; zero API calls):
+
+| mode | recall@5 | MRR@10 | off-topic abstained | answerable wrongly abstained |
+|---|---|---|---|---|
+| keyword (BM25) | 1.00 | 0.95 | 2/3 | 1/27 |
+| hybrid (BM25 + bge-small vectors, RRF k=60) | 1.00 | 0.96 | 2/3 | 1/27 |
+
+**Decision: keyword-only ships.** The bar, fixed before the first run, was
+recall@5 +0.10 with MRR not lower; hybrid gained +0.00 recall and +0.01 MRR
+(two questions moved up one or two ranks). That does not justify ~80 MB of
+ONNX runtime + model on Streamlit Cloud, so `fastembed` is **not** in
+requirements.txt and no vectors are stored; `embed_search` and RRF stay in
+the code and switch on automatically if vectors are ever ingested.
+
+Read these numbers modestly: 27 questions, each aimed at one report, scored at
+the *source* level (did a passage from the right report make the top 5?), not
+whether the passage contains the answer. The misses are informative: the one
+wrongly abstained question (q14, "Australian lamb and mutton") fails because
+Porter stemming does not merge "Australian" with "Australia", and one of three
+off-topic questions (sourdough bread) is not caught lexically because
+"bread", "bake" and "home" occur in wheat reports — there the model's
+"not covered" rule is the guard.
+
+Known limits (small corpus, annual-report lag, PDF table extraction errors,
+lexical abstention) are in the honesty ledger of the architecture document.
+
 ## Project structure
 
 ```
@@ -95,6 +159,7 @@ is the only manual step (Power BI Desktop has no unattended refresh).
 │   │   ├── risk_indicators_monthly.py     # rolling 12-month risk series from mirror flows
 │   │   └── dependency_ratios.py           # import dependency vs domestic production
 │   ├── brief/corridor_brief.py    # fact assembler + LLM/template corridor intelligence brief
+│   ├── rag/                       # Ask QUTVIEW: report ingest, BM25 retrieval, cited + verified answers
 │   └── models/forecast.py         # SARIMAX forecasts + backtested MAPE
 └── data/qutview.db                # generated — not committed
 ```

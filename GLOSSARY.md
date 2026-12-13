@@ -76,6 +76,21 @@ Each entry is one or two sentences, tied back to the project where it helps.
 - **Code coverage** — the % of code lines the tests actually execute. A guide to blind spots, not a quality score: 100% coverage can still miss a wrong formula.
 - **Silent fallback / stale data** — when a data refresh fails, but the system quietly keeps (or swaps in) old data and reports success. The dashboard then shows yesterday's world as today's. QUTVIEW's tests now flag every ingest step that does this.
 
+## Ask QUTVIEW — answering questions from reports
+
+- **RAG (retrieval-augmented generation)** — "look it up, then write": before the AI answers, the system finds the most relevant passages in a library of documents and hands *only those* to the AI, which must answer from them and say which passage each claim came from. Ask QUTVIEW does this over public USDA and World Bank reports.
+- **Corpus** — the library being searched: here, 17 public reports listed in `data/rag_sources.csv`, each with its licence recorded (only public-domain and CC BY material, because the database is public).
+- **Chunk** — a bite-sized passage (~800–1,200 characters, about a paragraph or two) cut from a report. Search works on chunks, not whole reports, so the AI gets the relevant paragraph instead of a 40-page PDF. Chunks are cut on paragraph boundaries and overlap by one sentence so an idea split across a cut is not lost.
+- **BM25 / keyword search** — the classic search-engine ranking: a passage scores higher the more of your question's words it contains, with rare words ("Mercosur") counting far more than common ones ("prices"). Fast, explainable, no AI needed. Its weakness: it only matches words, so "consume" can miss a passage that says "consumption".
+- **Embedding** — turning a piece of text into a list of numbers (a "vector") so that texts with similar *meaning* get similar numbers, even with different words.
+- **Vector search** — finding passages whose embeddings are closest to the question's embedding: search by meaning rather than by exact words. Needs an extra model to compute embeddings.
+- **Hybrid retrieval / RRF (Reciprocal Rank Fusion)** — running keyword and vector search together and merging their result lists. RRF merges by *rank*, not raw score: each passage earns 1/(60 + its position) from each list, so a passage ranked well by both rises to the top. QUTVIEW measured whether this beats keyword-only before deciding (see the README).
+- **Recall@k** — of the test questions, the share where a passage from the right report appears in the top *k* results. Recall@5 = "did the right source make the top five?" The basic score for a search system. **MRR (mean reciprocal rank)** is its companion: 1 if the right source is ranked first, ½ if second, and so on, averaged — it rewards ranking the right answer *high*.
+- **Evaluation set** — the fixed list of test questions with their known right sources (`tests/rag_eval/questions.csv`). Written *before* the search was built, so the system can't have been tuned to flatter it.
+- **Abstaining** — the system declining to answer ("the reports don't cover this") instead of guessing. QUTVIEW abstains twice over: search returns nothing when no passage shares enough of the question's key words, and the AI is told to say "not covered" when the passages don't answer it.
+- **Citation-scoped grounding** — QUTVIEW's check on every Ask answer: each number in a sentence must appear word-for-word in a passage *cited in that same sentence* (or come from QUTVIEW's own computed figures). A correct number cited to the wrong passage still fails. Any failure means no AI answer is shown — only the passages, with the reason.
+- **Licence (CC BY / public domain)** — the legal terms for reusing a document. US government reports (USDA) are public domain; World Bank reports are CC BY 3.0 IGO — free to reuse with attribution. QUTVIEW refuses to index any document whose licence is blank.
+
 ## Startup & business
 
 - **B2G / B2B / SaaS** — who you sell to: **B2G** = business-to-government (the Silal customer), **B2B** = business-to-business, **SaaS** = Software as a Service (software rented monthly online).
